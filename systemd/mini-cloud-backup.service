@@ -1,0 +1,12 @@
+[Unit]
+Description=Mini Cloud backup job
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mini-cloud-server/v5-production-ready
+ExecStart=/bin/bash /opt/mini-cloud-server/v5-production-ready/scripts/backup.sh /srv/mini-cloud/backups
+
+[Install]
+WantedBy=multi-user.target
