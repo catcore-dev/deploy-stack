@@ -1,120 +1,88 @@
 # deploy-stack
 
-**Готовый Docker Compose стек для личного облака. Nextcloud + MariaDB + Redis, бэкапы, безопасность.**
+**Production Docker Compose stack for a personal cloud. Nextcloud + MariaDB + Redis, with backups and security hardening.**
 
-Я собрал этот стек для себя — хотел своё облако на Raspberry Pi 5, чтобы файлы были под рукой с любого устройства. Никаких подписок Google Диска, никаких лимитов. Прошёл путь от HTML-прототипа до полноценного продакшн-окружения за 5 итераций.
+I built this stack for myself — I wanted my own cloud on a Raspberry Pi 5, with files accessible from any device. No Google Drive subscriptions, no storage limits. Went through 5 iterations from a static HTML mockup to a fully secured production environment.
 
----
+## What's in the stack
 
-## Что внутри
+| Service | Purpose |
+|---------|---------|
+| **Nextcloud** | Cloud storage — files, calendars, contacts |
+| **MariaDB 11.4** | Database backend for Nextcloud |
+| **Redis 7.2** | Caching layer (takes load off the database) |
+| **Cron** | Nextcloud background jobs |
+| **Nginx** (optional) | Reverse proxy with HTTPS |
+| **Cloudflare Tunnel** (optional) | Internet access without opening ports |
 
-| Сервис | Что делает |
-|--------|-----------|
-| **Nextcloud** | Само облако — файлы, календари, контакты |
-| **MariaDB 11.4** | База данных для Nextcloud |
-| **Redis 7.2** | Кэширование (снимает нагрузку с базы) |
-| **Cron** | Фоновые задачи Nextcloud |
-| **Nginx** (опционально) | Reverse proxy с HTTPS |
-| **Cloudflare Tunnel** (опционально) | Доступ из интернета без открытых портов |
+## Why it's solid
 
-## Почему это работает
+Every detail was thought through:
 
-Я не просто кинул `docker compose up` и забыл. Тут каждая мелочь продумана:
+- **Security**: all containers with `no-new-privileges`, isolated bridge network, UFW + Fail2ban on the host, passwords via `.env`
+- **Reliability**: healthchecks for every service, auto-restart on failure
+- **Backups**: systemd timer dumps the database every 6 hours + rsync for files. Restore script included
+- **Remote access**: Cloudflare Tunnel (no public IP needed) or Tailscale (VPN)
 
-- **Безопасность**: все контейнеры с `no-new-privileges`, изолированная сеть, UFW + Fail2ban на хосте, пароли через `.env`
-- **Отказоустойчивость**: healthcheck'и для каждого сервиса, авто-перезапуск при падении
-- **Бэкапы**: systemd timer делает дамп базы каждые 6 часов + rsync файлов. Скрипт восстановления тоже есть
-- **Удалённый доступ**: Cloudflare Tunnel (не нужен белый IP) или Tailscale (VPN)
-
-## Быстрый старт
+## Quick start
 
 ```bash
 git clone https://github.com/catcore-dev/deploy-stack.git
 cd deploy-stack
-cp .env.example .env
-# пропишите пароли в .env
+cp .env.example .env    # edit passwords
 nano .env
 docker compose up -d
 ```
 
-Всё. Облако работает на `http://localhost:8081`.
+Cloud is live at `http://localhost:8081`.
 
-## Бэкапы
+## Backups
 
 ```bash
 sudo cp systemd/mini-cloud-backup.* /etc/systemd/system/
 sudo systemctl enable --now mini-cloud-backup.timer
 ```
 
-Бэкапы будут складываться в `/srv/mini-cloud/backups/`. Хранятся 14 дней, старые автоматически удаляются.
+Backups land in `/srv/mini-cloud/backups/`. Kept for 14 days, old ones auto-deleted.
 
-## Структура репозитория
+## Repo structure
 
 ```
-├── docker-compose.yml          # основной стек (4 сервиса)
-├── .env.example                # шаблон переменных
+├── docker-compose.yml          # main stack (4 services)
+├── .env.example                # environment template
 ├── config/
-│   ├── php/uploads.ini         # PHP-лимиты
-│   └── nextcloud/              # кастомные конфиги Nextcloud
+│   ├── php/uploads.ini         # PHP limits
+│   └── nextcloud/              # custom Nextcloud configs
 ├── scripts/
-│   ├── backup.sh               # бэкап базы + файлов
-│   ├── restore.sh              # восстановление
-│   ├── healthcheck.sh          # проверка здоровья
-│   └── post-install.sh         # первоначальная настройка
-├── systemd/                    # systemd unit + timer для бэкапов
+│   ├── backup.sh               # database + file backup
+│   ├── restore.sh              # restore from backup
+│   ├── healthcheck.sh          # health check
+│   └── post-install.sh         # initial setup
+├── systemd/                    # systemd unit + timer for backups
 ├── security/
-│   ├── ufw-rules.sh            # правила фаервола
-│   └── fail2ban/jail.local     # защита от брутфорса
-└── versions/                   # история развития (v1 → v5)
+│   ├── ufw-rules.sh            # firewall rules
+│   └── fail2ban/jail.local     # brute-force protection
+└── versions/                   # version history (v1 → v5)
 ```
 
-## На чём тестировал
+## Tested on
 
-- Raspberry Pi 5 (8 GB RAM) — Debian 12 — работает уже полгода без перебоев
-- Debian 13 на виртуалке — всё ок
-- Ubuntu Server 22.04 — тоже работает
+- Raspberry Pi 5 (8 GB RAM) — Debian 12 — running for half a year without issues
+- Debian 13 VM — works fine
+- Ubuntu Server 22.04 — works fine
 
-Системные требования скромные: 2 ядра, 2 ГБ RAM, 20 ГБ диск. На RPi 5 всё летает.
+System requirements are modest: 2 cores, 2 GB RAM, 20 GB disk. Flies on an RPi 5.
 
-## История версий
+## Version history
 
-Стек развивался от статического HTML до продакшена:
+1. **v1** — static HTML mockup, just to see how it looks
+2. **v2** — redesigned layout, mobile-responsive
+3. **v3** — real Node.js server, port 8081
+4. **v4** — Cloudflare Tunnel for external access, PWA support
+5. **v5** (current) — full Docker Compose, MariaDB, Redis, backups, security
 
-1. **v1** — просто HTML-макет, чисто посмотреть как будет выглядеть
-2. **v2** — переработанная вёрстка, адаптив под телефоны
-3. **v3** — поднял настоящий сервер на Node.js, порт 8081
-4. **v4** — добавил Cloudflare Tunnel для доступа извне, PWA
-5. **v5** (текущая) — полноценный Docker Compose, MariaDB, Redis, бэкапы, безопасность
-
-Подробно расписано в [VERSIONS.md](versions/VERSIONS.md).
+Detailed history in `versions/VERSIONS.md` (in Russian).
 
 ---
 
-## Почему это тут, а не на Яндекс.Диске
-
-Мне надоело платить за подписки и зависеть от чужих серверов. Хотелось:
-- Чтобы файлы были физически у меня
-- Чтобы работало без интернета в локальной сети
-- Чтобы делиться папками с другими устройствами без регистраций
-- И чтобы никто не решал за меня, сколько гигабайт мне можно хранить
-
-Стек решил все эти задачи.
-
----
-
-## English version
-
-This is my personal cloud stack. Docker Compose with Nextcloud, MariaDB 11.4, Redis 7.2, automated backups, and security hardening. Tested on Raspberry Pi 5 running Debian 12.
-
-### Quick start for non-Russian speakers
-
-```bash
-git clone https://github.com/catcore-dev/deploy-stack.git
-cd deploy-stack
-cp .env.example .env    # edit passwords
-docker compose up -d
-```
-
-Comes with healthchecks, automated db dumps every 6 hours, firewall rules, and Fail2ban config. Built for self-hosting — no subscriptions, no third-party servers, your data stays on your hardware.
-
----
+Built for self-hosting — no subscriptions, no third-party servers, your data stays on your hardware. MIT license.
