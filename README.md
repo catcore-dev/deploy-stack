@@ -118,4 +118,3 @@ docker compose up -d
 Comes with healthchecks, automated db dumps every 6 hours, firewall rules, and Fail2ban config. Built for self-hosting — no subscriptions, no third-party servers, your data stays on your hardware.
 
 ---
-**Если хотите такое же облако, но не хотите возиться с настройкой — пишите в Telegram. Настрою за 5000 ₽.**
